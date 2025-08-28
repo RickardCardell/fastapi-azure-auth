@@ -10,7 +10,6 @@ readme = "README.md"
 homepage = "https://github.com/intility/fastapi-azure-auth"
 repository = "https://github.com/intility/fastapi-azure-auth"
 documentation = "https://github.com/intility/fastapi-azure-auth"
-pllOP
 keywords = [
     'ad',
     'async',
