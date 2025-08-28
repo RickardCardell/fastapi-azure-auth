@@ -4,12 +4,14 @@ from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
 import uvicorn
-from demo_project.api.api_v1.api import api_router_azure_auth, api_router_graph, api_router_multi_auth
-from demo_project.api.dependencies import azure_scheme
-from demo_project.core.config import settings
+from api.api_v1.api import api_router_azure_auth
+from api.dependencies import azure_scheme, ValidateUserScopes
+from core.config import settings
 from fastapi import FastAPI, Security
 from fastapi.middleware.cors import CORSMiddleware
 
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(module)s %(funcName)s %(message)s')
 log = logging.getLogger(__name__)
 
 
@@ -29,13 +31,13 @@ app = FastAPI(
         'usePkceWithAuthorizationCodeGrant': True,
         'clientId': settings.OPENAPI_CLIENT_ID,
         'additionalQueryStringParams': {'prompt': 'consent'},
+        'scopes': settings.SCOPE_NAME,
     },
     version='1.0.0',
     description='## Welcome to my API! \n This is my description, written in `markdown`',
     title=settings.PROJECT_NAME,
     lifespan=lifespan,
 )
-
 
 # Set all CORS enabled origins
 if settings.BACKEND_CORS_ORIGINS:  # pragma: no cover
@@ -51,18 +53,37 @@ if settings.BACKEND_CORS_ORIGINS:  # pragma: no cover
 app.include_router(
     api_router_azure_auth,
     prefix=settings.API_V1_STR,
-    dependencies=[Security(azure_scheme, scopes=['user_impersonation'])],
+    dependencies=[
+        Security(azure_scheme),
+        Security(ValidateUserScopes(scopes=["user_impersonation"])),
+    ],
 )
-app.include_router(
-    api_router_multi_auth,
-    prefix=settings.API_V1_STR,
-    # Dependencies specified on the API itself
-)
-app.include_router(
-    api_router_graph,
-    prefix=settings.API_V1_STR,
-    # Dependencies specified on the API itself
-)
+
+from pydantic import BaseModel
+
+class Subscription(BaseModel):
+    username: str
+    monthly_fee: float
+
+
+@app.webhooks.post("new-subscription")
+def new_subscription(body: Subscription):
+    """
+    When a new user subscribes to your service we'll send you a POST request with this
+    data to the URL that you register for the event `new-subscription` in the dashboard.
+    """
+
+
+# app.include_router(
+#     api_router_multi_auth,
+#     prefix=settings.API_V1_STR,
+#     # Dependencies specified on the API itself
+# )
+# app.include_router(
+#     api_router_graph,
+#     prefix=settings.API_V1_STR,
+#     # Dependencies specified on the API itself
+# )
 
 
 if __name__ == '__main__':

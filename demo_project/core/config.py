@@ -1,7 +1,7 @@
 from typing import List, Optional, Union
 
 import pydantic
-from pydantic import AnyHttpUrl, Field, HttpUrl
+from pydantic import AnyHttpUrl, Field, HttpUrl, computed_field
 
 if pydantic.VERSION.startswith('1.'):
     from pydantic import BaseSettings
@@ -10,14 +10,9 @@ else:
 
 
 class AzureActiveDirectory(BaseSettings):  # type: ignore[misc, valid-type]
-    OPENAPI_CLIENT_ID: str = Field(default='')
-    TENANT_ID: str = Field(default='')
-    APP_CLIENT_ID: str = Field(default='')
-    AUTH_URL: AnyHttpUrl = Field(default=AnyHttpUrl('https://dummy.com/'))
-    CONFIG_URL: AnyHttpUrl = Field(default=AnyHttpUrl('https://dummy.com/'))
-    TOKEN_URL: AnyHttpUrl = Field(default=AnyHttpUrl('https://dummy.com/'))
-    GRAPH_SECRET: str = Field(default='')
-    CLIENT_SECRET: str = Field(default='')
+    OPENAPI_CLIENT_ID: str
+    TENANT_ID: str
+    APP_CLIENT_ID: str
 
 
 class Settings(AzureActiveDirectory):
@@ -29,10 +24,23 @@ class Settings(AzureActiveDirectory):
     BACKEND_CORS_ORIGINS: List[Union[str, AnyHttpUrl]] = ['http://localhost:8000']
 
     PROJECT_NAME: str = 'My Project'
-    SENTRY_DSN: Optional[HttpUrl] = None
+
+    SCOPE_DESCRIPTION: str = "user_impersonation"
+
+    @computed_field
+    @property
+    def SCOPE_NAME(self) -> str:
+        return f'api://{self.APP_CLIENT_ID}/{self.SCOPE_DESCRIPTION}'
+
+    @computed_field
+    @property
+    def SCOPES(self) -> dict:
+        return {
+            self.SCOPE_NAME: self.SCOPE_DESCRIPTION,
+        }
 
     model_config = SettingsConfigDict(
-        env_file='demo_project/.env', env_file_encoding='utf-8', extra='ignore', case_sensitive=True
+        env_file='.env', env_file_encoding='utf-8',  case_sensitive=True
     )
 
 
